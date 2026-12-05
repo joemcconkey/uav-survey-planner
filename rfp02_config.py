@@ -20,7 +20,7 @@ tb100_kg = 4.720
 loaded_reference_min = 53  # H30T + AP100 reference, not an L3 endurance test
 airborne_endurance_min = 45
 reduced_endurance_min = 35
-landing_reserve_fraction = 0.25
+landing_reserve_fraction = 0.30
 flight_height_above_base_m = 100  # Flat proxy for the slant-distance screen
 height_min_m, height_max_m = 80, 120
 preferred_survey_speed_mps = 10
@@ -83,38 +83,38 @@ link_screen_cases_m = (1750, 1850, 2000, 2200, 2350, 2400)
 slide_terminus_corner_distances_m = (1717, 1412, 823, 1255)
 
 # Derived sensor geometry and budgeting
-camera_roll = np.radians(camera_roll_deg)
-theta_inner = camera_roll - np.radians(rgb_horizontal_fov_deg / 2)
-theta_outer = np.radians(rgb_outer_angle_deg)
+camera_roll = np.radians(camera_roll_deg)  # phi = roll_deg * pi/180
+theta_inner = camera_roll - np.radians(rgb_horizontal_fov_deg / 2)  # theta_in = phi - HFOV/2 (radians)
+theta_outer = np.radians(rgb_outer_angle_deg)  # theta_out = outer_deg * pi/180
 assert theta_inner <= 0 < theta_outer <= camera_roll + np.radians(rgb_horizontal_fov_deg / 2)
-half_v_fov = np.radians(rgb_vertical_fov_deg / 2)
+half_v_fov = np.radians(rgb_vertical_fov_deg / 2)  # beta = VFOV/2 (radians)
 
-lidar_width_m = 2 * height_min_m * np.tan(np.radians(lidar_half_fov_deg))
-rgb_camera_width_m = height_min_m * (np.tan(theta_outer) - np.tan(theta_inner))
-rgb_combined_width_m = 2 * height_min_m * np.tan(theta_outer)
+lidar_width_m = 2 * height_min_m * np.tan(np.radians(lidar_half_fov_deg))  # W_L = 2 H_min tan(alpha_L)
+rgb_camera_width_m = height_min_m * (np.tan(theta_outer) - np.tan(theta_inner))  # W_RGB = H_min [tan(theta_out) - tan(theta_in)]
+rgb_combined_width_m = 2 * height_min_m * np.tan(theta_outer)  # W_comb = 2 H_min tan(theta_out)
 theta = np.linspace(theta_inner, theta_outer, 201)
-rgb_min_along_m = 2 * height_min_m * np.tan(half_v_fov) * np.min(
+rgb_min_along_m = 2 * height_min_m * np.tan(half_v_fov) * np.min(  # L_min = 2 H_min tan(beta) min[cos(theta-phi)/cos(theta)]
     np.cos(theta - camera_roll) / np.cos(theta)
 )
-lidar_spacing_limit_m = lidar_width_m * (1 - lidar_side_overlap)
-rgb_spacing_limit_m = rgb_camera_width_m * (1 - rgb_side_overlap)
-line_spacing_m = math.floor(min(lidar_spacing_limit_m, rgb_spacing_limit_m))
+lidar_spacing_limit_m = lidar_width_m * (1 - lidar_side_overlap)  # s_L = W_L (1 - O_L)
+rgb_spacing_limit_m = rgb_camera_width_m * (1 - rgb_side_overlap)  # s_RGB = W_RGB (1 - O_side)
+line_spacing_m = math.floor(min(lidar_spacing_limit_m, rgb_spacing_limit_m))  # s = floor(min(s_L, s_RGB))
 assert line_spacing_m > 0
-rgb_speed_limit_mps = rgb_min_along_m * (1 - rgb_forward_overlap) / rgb_photo_interval_s
-survey_speed_mps = min(preferred_survey_speed_mps, rgb_speed_limit_mps)
+rgb_speed_limit_mps = rgb_min_along_m * (1 - rgb_forward_overlap) / rgb_photo_interval_s  # v_max = L_min (1 - O_forward) / dt_photo
+survey_speed_mps = min(preferred_survey_speed_mps, rgb_speed_limit_mps)  # v_s = min(v_preferred, v_max)
 
-f_x_px = rgb_width_px / (2 * np.tan(np.radians(rgb_horizontal_fov_deg / 2)))
-f_y_px = rgb_height_px / (2 * np.tan(half_v_fov))
-down = np.cos(theta_outer) / np.cos(theta_outer - camera_roll)
-scale = height_max_m / down**2
-projection_jacobian = np.array([
-    [scale / f_x_px, 0],
-    [scale * np.tan(half_v_fov) * np.sin(camera_roll) / f_x_px, height_max_m / (f_y_px * down)],
+f_x_px = rgb_width_px / (2 * np.tan(np.radians(rgb_horizontal_fov_deg / 2)))  # f_x = N_x / [2 tan(HFOV/2)]
+f_y_px = rgb_height_px / (2 * np.tan(half_v_fov))  # f_y = N_y / [2 tan(VFOV/2)]
+down = np.cos(theta_outer) / np.cos(theta_outer - camera_roll)  # d = cos(theta_out) / cos(theta_out - phi)
+scale = height_max_m / down**2  # k = H_max / d^2
+projection_jacobian = np.array([  # J = d(ground XY)/d(pixel xy), at outer corner
+    [scale / f_x_px, 0],  # J_11 = k/f_x; J_12 = 0
+    [scale * np.tan(half_v_fov) * np.sin(camera_roll) / f_x_px, height_max_m / (f_y_px * down)],  # J_21 = k tan(beta) sin(phi)/f_x; J_22 = H_max/(f_y d)
 ])
-gsd_max_cm = 100 * np.linalg.svd(projection_jacobian, compute_uv=False)[0]
+gsd_max_cm = 100 * np.linalg.svd(projection_jacobian, compute_uv=False)[0]  # GSD_max = 100 sigma_max(J) [cm/px]
 
-takeoff_mass_kg = aircraft_with_battery_kg + l3_kg + l3_connector_kg
-usable_flight_min = airborne_endurance_min * (1 - landing_reserve_fraction)
+takeoff_mass_kg = aircraft_with_battery_kg + l3_kg + l3_connector_kg  # m_TO = m_aircraft+battery + m_L3 + m_connector
+usable_flight_min = airborne_endurance_min * (1 - landing_reserve_fraction)  # t_usable = t_endurance (1 - reserve)
 # RFP corners, concept-slide digitization and candidate sites
 corner_names = list("ABCD")
 corners_ll = np.array([
