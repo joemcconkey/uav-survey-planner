@@ -1,0 +1,10 @@
+Metric,Value,Unit
+Field days,1.0,days
+Field time,6.487283385991739,h
+Sorties,8.0,sorties
+Airborne time,213.23700315950418,min
+Survey distance,71.04880902163637,km
+RGB images,14336.0,images
+Mean single-pass emitted density,173.79739891998898,pulses/m²
+Maximum GSD proxy,2.2760669813788033,cm/pixel
+Maximum slant proxy,2355.49863927001,m
