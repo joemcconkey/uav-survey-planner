@@ -3,7 +3,7 @@
 
 Python notebooks for planning and simulating drone mapping missions. Compare candidate launch sites, estimate RGB and LiDAR coverage, split survey lines into battery-limited sorties, and visualize the mission from takeoff to landing.
 
-The included example uses a DJI Matrice 400 with a Zenmuse L3 to survey Natadesleen Lake. Use it as a starting point for similar survey missions.
+The included example uses a DJI Matrice 400 with a Zenmuse L3 to survey Natadesleen Lake.
 
 ## -------------------------Quick start
 
